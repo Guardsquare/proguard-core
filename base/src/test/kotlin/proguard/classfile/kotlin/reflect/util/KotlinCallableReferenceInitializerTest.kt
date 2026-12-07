@@ -24,10 +24,13 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.mockk.spyk
 import io.mockk.verify
+import proguard.classfile.AccessConstants
 import proguard.classfile.Clazz
+import proguard.classfile.ProgramClass
 import proguard.classfile.constant.Constant
 import proguard.classfile.constant.Utf8Constant
 import proguard.classfile.constant.visitor.ConstantVisitor
+import proguard.classfile.editor.ClassBuilder
 import proguard.classfile.kotlin.KotlinClassKindMetadata
 import proguard.classfile.kotlin.KotlinFileFacadeKindMetadata
 import proguard.classfile.kotlin.KotlinMetadata
@@ -83,7 +86,7 @@ class KotlinCallableReferenceInitializerTest : FreeSpec({
     }
 
     "Given a non-optimized function callable reference" - {
-        val (programClassPool, _) = ClassPoolBuilder.fromSource(
+        val (programClassPool, libraryClassPool) = ClassPoolBuilder.fromSource(
             KotlinSource(
                 "Test.kt",
                 """
@@ -91,7 +94,41 @@ class KotlinCallableReferenceInitializerTest : FreeSpec({
                 fun ref() = ::foo
                 """.trimIndent(),
             ),
-            kotlincArguments = listOf("-Xno-optimized-callable-references"),
+        )
+
+        val testKtClass = programClassPool.getClass("TestKt")
+        val refClass = programClassPool.getClass("TestKt\$ref\$1") as ProgramClass
+
+        // Add legacy Kotlin <= 1.3 methods (getOwner, getName, getSignature) to TestKt$ref$1
+        ClassBuilder(refClass, programClassPool, libraryClassPool).apply {
+            addMethod(
+                AccessConstants.PUBLIC,
+                "getOwner",
+                "()Lkotlin/reflect/KDeclarationContainer;",
+                50,
+            ) {
+                it.ldc(testKtClass)
+                    .invokestatic(
+                        "kotlin/jvm/internal/Reflection",
+                        "getOrCreateKotlinPackage",
+                        "(Ljava/lang/Class;)Lkotlin/reflect/KDeclarationContainer;",
+                    )
+                    .areturn()
+            }
+            addMethod(AccessConstants.PUBLIC, "getName", "()Ljava/lang/String;", 50) {
+                it.ldc("foo").areturn()
+            }
+            addMethod(AccessConstants.PUBLIC, "getSignature", "()Ljava/lang/String;", 50) {
+                it.ldc("foo()Ljava/lang/String;").areturn()
+            }
+        }
+
+        // Re-initialize callableReferenceInfo on TestKt$ref$1 using CallableReferenceInfoLoader1dot3
+        programClassPool.classesAccept(
+            "TestKt\$ref\$1",
+            ReferencedKotlinMetadataVisitor(
+                KotlinCallableReferenceInitializer(programClassPool, libraryClassPool),
+            ),
         )
 
         val callableRefInfoVisitor = spyk<CallableReferenceInfoVisitor>()

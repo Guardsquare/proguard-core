@@ -22,4 +22,6 @@ enum class KotlinEffectType {
     RETURNS_CONSTANT,
     CALLS,
     RETURNS_NOT_NULL,
+    RETURNS_RESULT_OF,
+    RETURNS_PARAMETER,
 }

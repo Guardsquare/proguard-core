@@ -1,7 +1,7 @@
 /*
  * ProGuardCORE -- library to process Java bytecode.
  *
- * Copyright (c) 2002-2021 Guardsquare NV
+ * Copyright (c) 2002-2026 Guardsquare NV
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,6 +27,9 @@ import proguard.classfile.kotlin.KotlinEffectInvocationKind.AT_MOST_ONCE
 import proguard.classfile.kotlin.KotlinEffectInvocationKind.EXACTLY_ONCE
 import proguard.classfile.kotlin.KotlinEffectType.CALLS
 import proguard.classfile.kotlin.KotlinEffectType.RETURNS_CONSTANT
+import proguard.classfile.kotlin.KotlinEffectType.RETURNS_NOT_NULL
+import proguard.classfile.kotlin.KotlinEffectType.RETURNS_PARAMETER
+import proguard.classfile.kotlin.KotlinEffectType.RETURNS_RESULT_OF
 import proguard.classfile.kotlin.visitor.AllFunctionVisitor
 import proguard.classfile.kotlin.visitor.KotlinEffectVisitor
 import proguard.classfile.kotlin.visitor.ReferencedKotlinMetadataVisitor
@@ -86,9 +89,40 @@ class KotlinMetadataEffectTest : FreeSpec({
             fun String?.isNotNull(): Boolean {
                 contract {
                     returns(true) implies (this@isNotNull != null)
-                    // returnsNotNull() implies (this@isNotNull != null)
                 }
                 return this != null
+            }
+
+            @ExperimentalContracts
+            fun Any?.requireNotNullValue(): Any {
+                contract {
+                    returnsNotNull() implies (this@requireNotNullValue != null)
+                }
+                return this!!
+            }
+
+            @ExperimentalContracts
+            inline fun <R> returnsResultOfBlock(block: () -> R): R {
+                contract {
+                    returnsResultOf(block)
+                }
+                return block()
+            }
+
+            @ExperimentalContracts
+            fun <T> returnsValueParameter(value: T): T {
+                contract {
+                    returnsParameter(value)
+                }
+                return value
+            }
+
+            @ExperimentalContracts
+            fun <T> T.returnsReceiverParameter(): T {
+                contract {
+                    returnsParameter(this@returnsReceiverParameter)
+                }
+                return this
             }
             """.trimIndent(),
         ),
@@ -179,6 +213,78 @@ class KotlinMetadataEffectTest : FreeSpec({
             }
         }
 
-        // TODO - Add a test for KotlinEffectMetadata RETURNS_NOT_NULL
+        "Then the KotlinEffectMetadata for RETURNS_NOT_NULL should be correct" {
+            val effectVisitor = spyk<KotlinEffectVisitor>()
+            visitFunctionEffectMetadata("requireNotNullValue", effectVisitor)
+            verify(exactly = 1) {
+                effectVisitor.visitEffect(
+                    programClassPool.getClass("TestKt"),
+                    ofType(KotlinMetadata::class),
+                    ofType(KotlinFunctionMetadata::class),
+                    ofType(KotlinContractMetadata::class),
+                    withArg {
+                        it.effectType shouldBe RETURNS_NOT_NULL
+                        it.invocationKind shouldBe null
+                    },
+                )
+            }
+        }
+
+        "Then the KotlinEffectMetadata for RETURNS_RESULT_OF should be correct" {
+            val effectVisitor = spyk<KotlinEffectVisitor>()
+            visitFunctionEffectMetadata("returnsResultOfBlock", effectVisitor)
+            verify(exactly = 1) {
+                effectVisitor.visitEffect(
+                    programClassPool.getClass("TestKt"),
+                    ofType(KotlinMetadata::class),
+                    ofType(KotlinFunctionMetadata::class),
+                    ofType(KotlinContractMetadata::class),
+                    withArg {
+                        it.effectType shouldBe RETURNS_RESULT_OF
+                        it.invocationKind shouldBe null
+                        it.constructorArguments.size shouldBe 1
+                        it.constructorArguments[0].parameterIndex shouldBe 1
+                    },
+                )
+            }
+        }
+
+        "Then the KotlinEffectMetadata for RETURNS_PARAMETER with value parameter should be correct" {
+            val effectVisitor = spyk<KotlinEffectVisitor>()
+            visitFunctionEffectMetadata("returnsValueParameter", effectVisitor)
+            verify(exactly = 1) {
+                effectVisitor.visitEffect(
+                    programClassPool.getClass("TestKt"),
+                    ofType(KotlinMetadata::class),
+                    ofType(KotlinFunctionMetadata::class),
+                    ofType(KotlinContractMetadata::class),
+                    withArg {
+                        it.effectType shouldBe RETURNS_PARAMETER
+                        it.invocationKind shouldBe null
+                        it.constructorArguments.size shouldBe 1
+                        it.constructorArguments[0].parameterIndex shouldBe 1
+                    },
+                )
+            }
+        }
+
+        "Then the KotlinEffectMetadata for RETURNS_PARAMETER with receiver parameter should be correct" {
+            val effectVisitor = spyk<KotlinEffectVisitor>()
+            visitFunctionEffectMetadata("returnsReceiverParameter", effectVisitor)
+            verify(exactly = 1) {
+                effectVisitor.visitEffect(
+                    programClassPool.getClass("TestKt"),
+                    ofType(KotlinMetadata::class),
+                    ofType(KotlinFunctionMetadata::class),
+                    ofType(KotlinContractMetadata::class),
+                    withArg {
+                        it.effectType shouldBe RETURNS_PARAMETER
+                        it.invocationKind shouldBe null
+                        it.constructorArguments.size shouldBe 1
+                        it.constructorArguments[0].parameterIndex shouldBe 0
+                    },
+                )
+            }
+        }
     }
 })

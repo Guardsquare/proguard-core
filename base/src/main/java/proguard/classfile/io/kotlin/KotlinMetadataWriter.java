@@ -388,6 +388,12 @@ public class KotlinMetadataWriter
         case RETURNS_NOT_NULL:
           effectType = KmEffectType.RETURNS_NOT_NULL;
           break;
+        case RETURNS_RESULT_OF:
+          effectType = KmEffectType.RETURNS_RESULT_OF;
+          break;
+        case RETURNS_PARAMETER:
+          effectType = KmEffectType.RETURNS_PARAMETER;
+          break;
         default:
           throw new UnsupportedOperationException(
               "Encountered unknown enum value for KotlinEffectType.");
