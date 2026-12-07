@@ -1126,6 +1126,10 @@ public class KotlinMetadataInitializer
         return KotlinEffectType.RETURNS_CONSTANT;
       case RETURNS_NOT_NULL:
         return KotlinEffectType.RETURNS_NOT_NULL;
+      case RETURNS_RESULT_OF:
+        return KotlinEffectType.RETURNS_RESULT_OF;
+      case RETURNS_PARAMETER:
+        return KotlinEffectType.RETURNS_PARAMETER;
       default:
         throw new UnsupportedOperationException("Encountered unknown enum value for KmEffectType.");
     }

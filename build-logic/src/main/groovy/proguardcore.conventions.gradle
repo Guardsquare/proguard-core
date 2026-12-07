@@ -18,18 +18,18 @@ java {
 
 tasks.withType(JavaCompile).configureEach {
 	if (it.name.contains("Test")) {
-		options.release = 11
+		options.release = 17
 	} else {
 		options.release = 8
 	}
 }
 
 tasks.withType(KotlinCompile).configureEach {
-	it.compilerOptions.jvmTarget = it.name.contains("Test") ? JvmTarget.JVM_11 : JvmTarget.JVM_1_8
+	it.compilerOptions.jvmTarget = it.name.contains("Test") ? JvmTarget.JVM_17 : JvmTarget.JVM_1_8
 }
 
 tasks.withType(KotlinCompilationTask.class).configureEach {
-	it.compilerOptions.languageVersion = KotlinVersion.KOTLIN_2_0
+	it.compilerOptions.languageVersion = KotlinVersion.KOTLIN_2_2
 }
 
 tasks.withType(Javadoc).configureEach {
